@@ -23,12 +23,14 @@
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ $transaction->user->name ?? '-' }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">Rp {{ number_format($transaction->total, 0, ',', '.') }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm">
-                    @if($transaction->status == 'completed' || $transaction->payment_status == 'paid')
+                    @if($transaction->payment_status == 'lunas' || $transaction->status == 'selesai')
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Selesai</span>
-                    @elseif($transaction->status == 'pending' || $transaction->payment_status == 'pending')
+                    @elseif($transaction->payment_status == 'menunggu_pembayaran' || $transaction->status == 'belum_dibayar' || $transaction->status == 'dikemas')
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Pending</span>
-                    @elseif($transaction->status == 'cancelled' || $transaction->payment_status == 'failed')
+                    @elseif($transaction->payment_status == 'gagal' || $transaction->status == 'dibatalkan')
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Batal</span>
+                    @elseif($transaction->status == 'dikirim')
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Dikirim</span>
                     @else
                         <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">{{ ucfirst($transaction->status ?? 'Unknown') }}</span>
                     @endif

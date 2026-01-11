@@ -3,7 +3,6 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\LandingController;
-use App\Http\Controllers\ShippingController;
 // DROPSHIPPER
 use App\Http\Controllers\Dropshipper\DashboardController;
 use App\Http\Controllers\Dropshipper\ProductController as DropshipperProductController;
@@ -11,10 +10,12 @@ use App\Http\Controllers\Dropshipper\OrderController;
 use App\Http\Controllers\Dropshipper\PaymentController;
 use App\Http\Controllers\Dropshipper\TransactionController;
 use App\Http\Controllers\MidtransCallbackController;
+use App\Http\Controllers\PaymentRedirectController;
 
 // ADMIN
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\SuperAdmin\UserController;
 use App\Models\User;
@@ -77,9 +78,12 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('superadmin')->name('sup
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
 
     
-    Route::get('/suppliers', [SuperAdminController::class, 'suppliers'])->name('suppliers');
+    Route::get('/suppliers', [UserManagementController::class, 'suppliers'])->name('suppliers');
     
-    Route::get('/dropshippers', [SuperAdminController::class, 'dropshippers'])->name('dropshippers');
+    Route::get('/dropshippers', [UserManagementController::class, 'dropshippers'])->name('dropshippers');
+    
+    // Route untuk update status user (harus sebelum /users/{id}/edit untuk menghindari conflict)
+    Route::post('/users/{id}/status', [UserManagementController::class, 'updateStatus'])->name('users.updateStatus');
 
     Route::get('/products', [AdminProductController::class, 'index'])->name('products');
     Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
@@ -127,13 +131,13 @@ Route::middleware(['auth', 'role:admin_pengguna'])->prefix('adminpengguna')->nam
         return view('adminpengguna.dashboard');
     })->name('dashboard');
     
-    Route::get('/suppliers', function () {
-        return view('adminpengguna.suppliers');
-    })->name('suppliers');
+    // Menggunakan UserManagementController yang terhubung ke database
+    Route::get('/suppliers', [UserManagementController::class, 'suppliers'])->name('suppliers');
     
-    Route::get('/dropshippers', function () {
-        return view('adminpengguna.dropshippers');
-    })->name('dropshippers');
+    Route::get('/dropshippers', [UserManagementController::class, 'dropshippers'])->name('dropshippers');
+    
+    // Route untuk update status user
+    Route::post('/users/{id}/status', [UserManagementController::class, 'updateStatus'])->name('users.updateStatus');
 });
 
 // ============================================
@@ -219,7 +223,7 @@ Route::middleware(['auth', 'role:dropshipper'])->prefix('dropshipper')->name('dr
     Route::get('/tracking', [DashboardController::class, 'tracking'])->name('tracking');
     Route::get('/reports', [DashboardController::class, 'reports'])->name('reports');
     // ===== PRODUCT / CATALOG =====
-    Route::get('/catalog', [DropshipperProductController::class, 'index'])->name('catalog');
+    Route::get('/catalog', [DropshipperProductController::class, 'catalog'])->name('catalog');
     Route::get('/product/{id}', [DropshipperProductController::class, 'show'])->name('product.show');
     
      // ===== ORDER =====
@@ -231,9 +235,15 @@ Route::middleware(['auth', 'role:dropshipper'])->prefix('dropshipper')->name('dr
     Route::get('/cart', [OrderController::class, 'cart'])->name('cart');
     Route::get('/history', [OrderController::class, 'orderHistory'])->name('history');
     Route::post('/cart/add', [OrderController::class, 'addToCart'])->name('cart.add');
+    Route::post('/cart/apply-discount', [OrderController::class, 'applyDiscount'])->name('cart.apply-discount');
     Route::post('/checkout', [OrderController::class, 'checkout'])->name('checkout');
+    
+    // Cart API
+    Route::put('/api/cart/items/{itemId}', [OrderController::class, 'updateCartItem'])->name('api.cart.update');
+    Route::delete('/api/cart/items/{itemId}', [OrderController::class, 'removeCartItem'])->name('api.cart.remove');
 
-    // ===== PAYMENT (SPRINT 1 DUMMY) =====
+    // ===== PAYMENT =====
+    Route::get('/payments', [PaymentController::class, 'index'])->name('payments');
     Route::post('/payments/{order}/pay', [PaymentController::class, 'pay'])->name('payments.pay');
 
     // ===== TRANSACTIONS (SPRINT 1 DUMMY) =====
@@ -245,11 +255,6 @@ Route::middleware(['auth', 'role:dropshipper'])->prefix('dropshipper')->name('dr
     Route::get('/midtrans-test', function () {
         return config('midtrans.server_key');
     });
-
-    // ===== SHIPPING & REPORTS API (backend JSON endpoints) =====
-    // Track by resi (returns JSON, can proxy to external provider if configured)
-    Route::get('/api/tracking/{resi}', [\App\Http\Controllers\Dropshipper\ShippingController::class, 'track'])
-        ->name('api.tracking');
 
     // Reports: summary and list (paginated) with estimated margin
     Route::get('/api/reports/summary', [\App\Http\Controllers\Dropshipper\ReportController::class, 'summary'])
@@ -294,7 +299,25 @@ Route::middleware(['auth', 'role:super_admin'])->group(function () {
     })->name('admin.dropshippers');
 });
 
+// ============================================
+// MIDTRANS CALLBACK & REDIRECT
+// ============================================
+
+// Payment Notification (Webhook) - POST
 Route::post('/midtrans/callback', 
     [MidtransCallbackController::class, 'handle']
-);
+)->name('midtrans.callback');
+
+// Payment Redirect URLs (GET)
+Route::get('/payment/finish', 
+    [PaymentRedirectController::class, 'finish']
+)->name('payment.finish');
+
+Route::get('/payment/unfinish', 
+    [PaymentRedirectController::class, 'unfinish']
+)->name('payment.unfinish');
+
+Route::get('/payment/error', 
+    [PaymentRedirectController::class, 'error']
+)->name('payment.error');
 

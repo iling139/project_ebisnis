@@ -9,9 +9,40 @@ use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $products = Product::with('category')->orderByDesc('id')->paginate(10);
+        // Query dengan eager loading untuk menghindari N+1 query
+        $query = Product::with(['category', 'primaryImage']);
+
+        // Filter berdasarkan status
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        // Filter berdasarkan kategori
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        // Filter stock rendah
+        if ($request->filled('stock_filter')) {
+            if ($request->stock_filter === 'low') {
+                $query->where('stock', '<', 10);
+            } elseif ($request->stock_filter === 'out_of_stock') {
+                $query->where('stock', 0);
+            }
+        }
+
+        // Search produk
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('sku', 'like', "%{$search}%");
+            });
+        }
+
+        $products = $query->orderByDesc('id')->paginate(10)->withQueryString();
         $categories = Category::where('active', true)->orderBy('name')->get();
 
         $summary = [
@@ -75,7 +106,8 @@ class ProductController extends Controller
 
     public function edit($id)
     {
-        $product = Product::findOrFail($id);
+        // Load product dengan relasi yang diperlukan
+        $product = Product::with(['category', 'primaryImage'])->findOrFail($id);
         $categories = Category::where('active', true)->orderBy('name')->get();
         
         // Determine view based on route

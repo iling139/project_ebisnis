@@ -48,7 +48,7 @@
     <div class="bg-white shadow rounded-lg p-5 flex items-center justify-between">
         <div>
             <p class="text-gray-500">Pendapatan</p>
-            <p class="text-2xl font-bold text-orange-500">${{ number_format($totalRevenue ?? 0, 2) }}</p>
+            <p class="text-2xl font-bold text-orange-500">Rp {{ number_format($totalRevenue ?? 0, 0, ',', '.') }}</p>
         </div>
         <div class="bg-orange-100 p-3 rounded-full">
             <svg class="w-6 h-6 text-orange-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -88,7 +88,7 @@
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ $report->dropshipper_name }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ $report->products_sold }}</td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ $report->transactions_count }}</td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${{ number_format($report->revenue,2) }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">Rp {{ number_format($report->revenue, 0, ',', '.') }}</td>
             </tr>
             @endforeach
         </tbody>

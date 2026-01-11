@@ -252,20 +252,20 @@
             <div class="flex justify-between h-16 items-center">
                 <!-- Logo -->
                 <div class="flex-shrink-0">
-                    <a href="index.html" class="text-2xl font-bold text-primary font-display">GrosirHub</a>
+                    <a href="{{ route('dropshipper.dashboard') }}" class="text-2xl font-bold text-primary font-display">GrosirHub</a>
                 </div>
 
                 <!-- Navigation Menu -->
                 <div class="hidden md:flex items-center space-x-6">
-                    <a href="index.html" class="text-gray-700 hover:text-primary font-medium">Beranda</a>
-                    <a href="product-catalog.html" class="text-gray-700 hover:text-primary font-medium">Produk</a>
-                    <a href="orders.html" class="text-gray-700 hover:text-primary font-medium">Pesanan</a>
-                    <a href="order-history.html" class="text-gray-700 hover:text-primary font-medium">Riwayat</a>
+                    <a href="{{ route('dropshipper.dashboard') }}" class="text-primary font-medium border-b-2 border-primary pb-1">Beranda</a>
+                    <a href="{{ route('dropshipper.catalog') }}" class="text-gray-700 hover:text-primary font-medium">Produk</a>
+                    <a href="{{ route('dropshipper.orders') }}" class="text-gray-700 hover:text-primary font-medium">Pesanan</a>
+                    <a href="{{ route('dropshipper.order-history') }}" class="text-gray-700 hover:text-primary font-medium">Riwayat</a>
                 </div>
 
                 <!-- Right Section -->
                 <div class="flex items-center space-x-4">
-                    <a href="shopping-cart.html" class="text-gray-700 hover:text-primary relative">
+                    <a href="{{ route('dropshipper.cart') }}" class="text-gray-700 hover:text-primary relative">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
                         </svg>
@@ -278,7 +278,10 @@
                         <div class="hidden group-hover:block absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-1 z-50 animate-slide-down">
                             <a href="{{ route('dropshipper.profile') }}" class="block px-4 py-2 text-sm text-primary font-semibold bg-orange-50">Profil Saya</a>
                             <hr class="my-1">
-                            <a href="#" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50">Keluar</a>
+                            <form method="POST" action="{{ route('logout') }}" class="block">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Keluar</button>
+                            </form>
                         </div>
                     </div>
                 </div>

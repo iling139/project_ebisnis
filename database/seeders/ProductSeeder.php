@@ -10,7 +10,7 @@ class ProductSeeder extends Seeder
 {
     public function run(): void
     {
-        $bySlug = fn(string $slug) => Category::where('slug', $slug)->first()?->id;
+        $bySlug = fn($slug) => Category::where('slug', $slug)->value('id');
 
         $products = [
             // Elektronik
@@ -34,12 +34,11 @@ class ProductSeeder extends Seeder
         ];
 
         foreach ($products as $p) {
-            $categoryId = $bySlug($p['category_slug']);
             Product::updateOrCreate(
                 ['sku' => $p['sku']],
                 [
                     'name' => $p['name'],
-                    'category_id' => $categoryId,
+                    'category_id' => $bySlug($p['category_slug']),
                     'price' => $p['price'],
                     'stock' => $p['stock'],
                     'status' => $p['status'],

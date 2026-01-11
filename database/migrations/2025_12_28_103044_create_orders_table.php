@@ -24,17 +24,16 @@ return new class extends Migration {
                 'belum_dibayar',
                 'dikemas',
                 'dikirim',
-                'selesai'
+                'selesai',
+                'dibatalkan'                
             ])->default('belum_dibayar');
 
             // STATUS PEMBAYARAN
             $table->enum('payment_status', [
                 'menunggu_pembayaran',
-                'sudah_dibayar'
+                'lunas',
+                'gagal'
             ])->default('menunggu_pembayaran');
-
-            $table->string('courier')->nullable();
-            $table->string('resi')->nullable();
 
             $table->timestamps();
         });

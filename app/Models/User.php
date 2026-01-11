@@ -52,9 +52,19 @@ class User extends Authenticatable
         return $this->hasMany(\App\Models\Order::class);
     }
 
+    public function products()
+    {
+        return $this->hasMany(\App\Models\Product::class);
+    }
+
     public function isDropshipper()
     {
         return $this->role === 'dropshipper';
+    }
+
+    public function isSupplier()
+    {
+        return $this->role === 'supplier';
     }
 
 }

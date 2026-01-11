@@ -38,36 +38,36 @@ class SuperAdminController extends Controller
             ? (($totalOrders - $totalOrdersLastMonth) / $totalOrdersLastMonth) * 100 
             : 0;
         
-        // Payment Success
+        // Payment Success - menggunakan status 'lunas' sesuai dengan database
         $paidOrders = Order::whereMonth('created_at', $currentMonth)
             ->whereYear('created_at', $currentYear)
-            ->where('payment_status', 'paid')
+            ->where('payment_status', 'lunas')
             ->count();
         
         $pendingPayment = Order::whereMonth('created_at', $currentMonth)
             ->whereYear('created_at', $currentYear)
-            ->where('payment_status', 'pending')
+            ->where('payment_status', 'menunggu_pembayaran')
             ->count();
         
         $paymentSuccessRate = $totalOrders > 0 ? ($paidOrders / $totalOrders) * 100 : 0;
         
-        // Total Transactions (Revenue)
+        // Total Transactions (Revenue) - menggunakan status 'lunas'
         $totalRevenue = Order::whereMonth('created_at', $currentMonth)
             ->whereYear('created_at', $currentYear)
-            ->where('payment_status', 'paid')
+            ->where('payment_status', 'lunas')
             ->sum('total');
         
         $revenueLastMonth = Order::whereMonth('created_at', $lastMonth)
             ->whereYear('created_at', $lastYear)
-            ->where('payment_status', 'paid')
+            ->where('payment_status', 'lunas')
             ->sum('total');
         
         $revenueGrowth = $revenueLastMonth > 0 
             ? (($totalRevenue - $revenueLastMonth) / $revenueLastMonth) * 100 
             : 0;
         
-        // Platform Fees (assuming 5% fee)
-        $platformFeeRate = 0.05;
+        // Platform Fees - menggunakan env variable atau default 5%
+        $platformFeeRate = (float) env('PLATFORM_FEE_RATE', 0.05);
         $platformFees = $totalRevenue * $platformFeeRate;
         
         // Transaction trend for last 7 days
@@ -76,16 +76,16 @@ class SuperAdminController extends Controller
         for ($i = 6; $i >= 0; $i--) {
             $date = Carbon::now()->subDays($i);
             $dayRevenue = Order::whereDate('created_at', $date)
-                ->where('payment_status', 'paid')
+                ->where('payment_status', 'lunas')
                 ->sum('total');
             $trendData[] = $dayRevenue / 1000000; // Convert to millions
             $trendLabels[] = $date->format('D');
         }
         
-        // Payment status distribution
-        $paidCount = Order::where('payment_status', 'paid')->count();
-        $pendingCount = Order::where('payment_status', 'pending')->count();
-        $failedCount = Order::where('payment_status', 'failed')->count();
+        // Payment status distribution - menggunakan status sesuai database: 'lunas', 'menunggu_pembayaran', 'gagal'
+        $paidCount = Order::where('payment_status', 'lunas')->count();
+        $pendingCount = Order::where('payment_status', 'menunggu_pembayaran')->count();
+        $failedCount = Order::where('payment_status', 'gagal')->count();
         $totalPaymentStatus = $paidCount + $pendingCount + $failedCount;
         
         $paymentDistribution = [
@@ -103,10 +103,10 @@ class SuperAdminController extends Controller
         $recentActivities = $recentOrders->map(function ($order) {
             return [
                 'type' => 'order',
-                'message' => 'Order #' . $order->order_code . ' ' . ($order->payment_status === 'paid' ? 'berhasil dibayar' : 'baru'),
+                'message' => 'Order #' . $order->order_code . ' ' . ($order->payment_status === 'lunas' ? 'berhasil dibayar' : 'baru'),
                 'detail' => ($order->user ? $order->user->name : 'Unknown') . ' - Rp ' . number_format($order->total, 0, ',', '.'),
                 'time' => $order->created_at->diffForHumans(),
-                'icon' => $order->payment_status === 'paid' ? 'check' : 'order',
+                'icon' => $order->payment_status === 'lunas' ? 'check' : 'order',
             ];
         });
         
@@ -172,13 +172,48 @@ class SuperAdminController extends Controller
     }
     
     /**
-     * Display transactions list
+     * Display transactions list (B2B Orders)
+     * Compatible dengan view superadmin/transactions.blade.php
      */
-    public function transactions()
+    public function transactions(Request $request)
     {
-        $transactions = Order::with('user')
-            ->orderBy('created_at', 'desc')
-            ->paginate(15);
+        $query = Order::with('user');
+
+        // Filter berdasarkan status
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        // Filter berdasarkan payment status
+        if ($request->filled('payment_status') && $request->payment_status !== 'all') {
+            $query->where('payment_status', $request->payment_status);
+        }
+
+        // Filter berdasarkan user (supplier/dropshipper)
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->user_id);
+        }
+
+        // Search by order code
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('order_code', 'like', "%{$search}%")
+                  ->orWhereHas('user', function($q) use ($search) {
+                      $q->where('name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        // Filter by date range
+        if ($request->filled('from_date')) {
+            $query->whereDate('created_at', '>=', $request->from_date);
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('created_at', '<=', $request->to_date);
+        }
+
+        $transactions = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
         
         return view('superadmin.transactions', compact('transactions'));
     }
@@ -191,20 +226,20 @@ class SuperAdminController extends Controller
         $fromDate = $request->get('from') ? Carbon::parse($request->get('from')) : Carbon::now()->subMonth();
         $toDate = $request->get('to') ? Carbon::parse($request->get('to')) : Carbon::now();
         
-        // Total Products Sold
+        // Total Products Sold - menggunakan status 'lunas'
         $totalProductsSold = OrderItem::whereHas('order', function ($query) use ($fromDate, $toDate) {
             $query->whereBetween('created_at', [$fromDate, $toDate])
-                ->where('payment_status', 'paid');
+                ->where('payment_status', 'lunas');
         })->sum('quantity');
         
-        // Total Transactions
+        // Total Transactions - menggunakan status 'lunas'
         $totalTransactions = Order::whereBetween('created_at', [$fromDate, $toDate])
-            ->where('payment_status', 'paid')
+            ->where('payment_status', 'lunas')
             ->count();
         
-        // Total Revenue
+        // Total Revenue - menggunakan status 'lunas'
         $totalRevenue = Order::whereBetween('created_at', [$fromDate, $toDate])
-            ->where('payment_status', 'paid')
+            ->where('payment_status', 'lunas')
             ->sum('total');
         
         // Active Dropshippers
@@ -222,19 +257,19 @@ class SuperAdminController extends Controller
             DB::raw('SUM(orders.total) as revenue')
         )
         ->whereBetween('orders.created_at', [$fromDate, $toDate])
-        ->where('orders.payment_status', 'paid')
+        ->where('orders.payment_status', 'lunas')
         ->groupBy(DB::raw('DATE(orders.created_at)'))
         ->orderBy('date', 'desc')
         ->get();
         
-        // Get products sold per date
+        // Get products sold per date - menggunakan status 'lunas'
         $productsSoldData = OrderItem::select(
             DB::raw('DATE(orders.created_at) as date'),
             DB::raw('SUM(order_items.quantity) as products_sold')
         )
         ->join('orders', 'order_items.order_id', '=', 'orders.id')
         ->whereBetween('orders.created_at', [$fromDate, $toDate])
-        ->where('orders.payment_status', 'paid')
+        ->where('orders.payment_status', 'lunas')
         ->groupBy(DB::raw('DATE(orders.created_at)'))
         ->pluck('products_sold', 'date');
         

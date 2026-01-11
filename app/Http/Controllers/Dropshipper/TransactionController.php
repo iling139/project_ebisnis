@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use App\Models\Transaction;
+use App\Models\Order;
+use Illuminate\Support\Facades\Auth;
 
 class TransactionController extends Controller
 {
@@ -17,7 +19,18 @@ class TransactionController extends Controller
      */
     public function index()
     {
-        return view('dropshipper.transactions');
+        /**
+         * Ambil cart count dan user untuk navbar
+         */
+        $cart = Order::with('items')
+            ->where('user_id', auth()->id())
+            ->where('status', 'belum_dibayar')
+            ->first();
+        
+        $cartCount = $cart ? $cart->items->sum('quantity') : 0;
+        $user = Auth::user();
+
+        return view('dropshipper.transactions', compact('cartCount', 'user'));
     }
 
     /**

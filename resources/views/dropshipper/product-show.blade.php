@@ -7,13 +7,28 @@
 <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
     <div>
         <div class="aspect-square bg-gray-100 rounded-2xl flex items-center justify-center overflow-hidden">
-            <div class="text-gray-400">Gambar Produk</div>
+            @if ($product->image)
+                <img src="{{ asset('storage/' . $product->image) }}" 
+                     alt="{{ $product->name }}"
+                     class="w-full h-full object-cover">
+            @else
+                <div class="text-gray-400">Gambar Produk</div>
+            @endif
         </div>
         <div class="mt-4 grid grid-cols-4 gap-3">
-            <div class="aspect-square bg-gray-100 rounded-lg"></div>
-            <div class="aspect-square bg-gray-100 rounded-lg"></div>
-            <div class="aspect-square bg-gray-100 rounded-lg"></div>
-            <div class="aspect-square bg-gray-100 rounded-lg"></div>
+            @if ($product->image)
+                @for ($i = 0; $i < 4; $i++)
+                    <div class="aspect-square bg-gray-100 rounded-lg overflow-hidden">
+                        <img src="{{ asset('storage/' . $product->image) }}" 
+                             alt="{{ $product->name }}"
+                             class="w-full h-full object-cover">
+                    </div>
+                @endfor
+            @else
+                @for ($i = 0; $i < 4; $i++)
+                    <div class="aspect-square bg-gray-100 rounded-lg"></div>
+                @endfor
+            @endif
         </div>
     </div>
     <div>
@@ -22,7 +37,7 @@
         <div class="mt-4">
             <div class="text-sm text-gray-600">Harga grosir</div>
             <div class="text-3xl font-semibold text-orange-600">Rp {{ number_format($product->price, 0, ',', '.') }}</div>
-            <div class="text-sm text-gray-500 mt-1">Min. 10 pcs</div>
+            <div class="text-sm text-gray-500 mt-1">Min. {{ $product->min_order ?? 1 }} pcs</div>
         </div>
         <div class="mt-6">
             <label class="text-sm text-gray-700">Harga jual Anda</label>
@@ -37,18 +52,63 @@
 </div>
 @push('scripts')
 <script>
-    function getCart(){ try{ return JSON.parse(localStorage.getItem('gh_cart')||'[]'); }catch(e){ return []; } }
-    function setCart(c){ localStorage.setItem('gh_cart', JSON.stringify(c)); }
-    function updateBadge(){ const el=document.getElementById('cart-count'); if(el){ el.textContent=getCart().length||''; el.classList.toggle('hidden', getCart().length===0); } }
     document.addEventListener('DOMContentLoaded', function(){
-        updateBadge();
-        const btn=document.getElementById('addToCartDetail');
+        const btn = document.getElementById('addToCartDetail');
         if(btn){
-            btn.addEventListener('click', function(){
-                const cart=getCart();
-                cart.push({id:this.dataset.productId, name:this.dataset.name, price:parseFloat(this.dataset.price)});
-                setCart(cart); updateBadge();
-                const toast=document.getElementById('gh-toast'); if(toast){ toast.classList.remove('-translate-y-4','opacity-0'); setTimeout(()=>toast.classList.add('-translate-y-4','opacity-0'),1500); }
+            btn.addEventListener('click', async function(){
+                const productId = this.dataset.productId;
+                const productName = this.dataset.productName;
+                const originalText = this.textContent;
+                
+                // Disable button
+                this.disabled = true;
+                this.textContent = 'Menambahkan...';
+                
+                try {
+                    const response = await fetch('{{ route("dropshipper.cart.add") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            product_id: productId,
+                            quantity: 1
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                        // Show success message
+                        this.textContent = '✓ Ditambahkan ke Keranjang!';
+                        this.classList.add('bg-green-500');
+                        
+                        // Reset after 2 seconds
+                        setTimeout(() => {
+                            this.textContent = originalText;
+                            this.classList.remove('bg-green-500');
+                            this.disabled = false;
+                        }, 2000);
+                        
+                        // Show toast notification if exists
+                        const toast = document.getElementById('gh-toast');
+                        if (toast) {
+                            toast.classList.remove('-translate-y-4', 'opacity-0');
+                            setTimeout(() => toast.classList.add('-translate-y-4', 'opacity-0'), 2000);
+                        }
+                    } else {
+                        alert(result.message || 'Gagal menambahkan ke keranjang');
+                        this.textContent = originalText;
+                        this.disabled = false;
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Terjadi kesalahan saat menambahkan ke keranjang');
+                    this.textContent = originalText;
+                    this.disabled = false;
+                }
             });
         }
     });

@@ -12,10 +12,10 @@ class Order extends Model
         'order_code',
         'total',
         'margin',
+        'discount',
+        'discount_amount',
         'status',
         'payment_status',
-        'courier',
-        'resi',
         'snap_token',
     ];
 

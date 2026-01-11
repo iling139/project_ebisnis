@@ -5,40 +5,47 @@ namespace App\Http\Controllers\Dropshipper;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\Order;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ProductController extends Controller
 {
     /**
-     * Menampilkan halaman katalog produk
-     * Sprint 1: hanya list & filter sederhana
+     * Halaman katalog produk
      */
-    public function index(Request $request)
+    public function catalog(Request $request)
     {
         $query = Product::query()
-        ->with('category')
-        ->where('status', 'active');
+            ->with(['category', 'primaryImage'])
+            ->where('status', 'active');
 
-        if ($search = $request->string('search')->toString()) {
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        if ($categoryId = $request->integer('category')) {
-            $query->where('category_id', $categoryId);
+        // 🔎 SEARCH
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
         }
 
-        if ($min = $request->input('price_min')) {
-            $query->where('price', '>=', (float) $min);
+        // 🏷️ FILTER CATEGORY (checkbox)
+        if ($request->filled('categories')) {
+            $query->whereIn('category_id', $request->categories);
         }
-        if ($max = $request->input('price_max')) {
-            $query->where('price', '<=', (float) $max);
+
+        // 💰 FILTER HARGA
+        if ($request->filled('min_price')) {
+            $query->where('price', '>=', $request->min_price);
         }
-        if ($request->boolean('in_stock')) {
-            $query->where('stock', '>', 0);
+
+        if ($request->filled('max_price')) {
+            $query->where('price', '<=', $request->max_price);
         }
-        switch ($request->input('sort')) {
+
+        // ↕️ SORT (SIAP DIPAKAI, MESKI UI BELUM)
+        switch ($request->sort) {
             case 'termurah':
                 $query->orderBy('price', 'asc');
+                break;
+            case 'termahal':
+                $query->orderBy('price', 'desc');
                 break;
             case 'terbaru':
                 $query->orderBy('created_at', 'desc');
@@ -50,33 +57,65 @@ class ProductController extends Controller
                 $query->orderBy('name', 'asc');
         }
 
-        $products = $query->paginate(12)->withQueryString();
-        $topProducts = Product::query()
-            ->where('status', 'active')
-            ->orderByDesc('stock')
-            ->limit(6)
-            ->get();
-        $categories = Category::orderBy('name')->get();
+        // 📦 PAGINATION
+        $topProducts = $query->paginate(12)->withQueryString();
 
-        return view('dropshipper.catalog', compact('products', 'categories', 'topProducts'));
+        // 📂 CATEGORY LIST
+        $categories = Category::where('active', true)->orderBy('name')->get();
+
+        /**
+         * Ambil cart count (jumlah item di cart yang belum dibayar)
+         */
+        $userId = Auth::id();
+        $cart = Order::with('items')
+            ->where('user_id', $userId)
+            ->where('status', 'belum_dibayar')
+            ->first();
+        
+        $cartCount = $cart ? $cart->items->sum('quantity') : 0;
+
+        /**
+         * Ambil user data untuk display initials
+         */
+        $user = Auth::user();
+
+        return view('dropshipper.catalog', compact(
+            'topProducts',
+            'categories',
+            'cartCount',
+            'user'
+        ));
     }
 
     /**
-     * Menampilkan detail satu produk
+     * Detail produk
      */
     public function show($id)
     {
-        /**
-         * Cari produk berdasarkan ID
-         * firstOrFail → jika tidak ada, otomatis 404
-         */
-        $product = Product::with('category')
+        $product = Product::with(['category', 'primaryImage'])
             ->where('status', 'active')
             ->findOrFail($id);
+        
+        /**
+         * Ambil cart count (jumlah item di cart yang belum dibayar)
+         */
+        $userId = Auth::id();
+        $cart = Order::with('items')
+            ->where('user_id', $userId)
+            ->where('status', 'belum_dibayar')
+            ->first();
+        
+        $cartCount = $cart ? $cart->items->sum('quantity') : 0;
 
         /**
-         * Tampilkan halaman detail produk
+         * Ambil user data untuk display initials
          */
-        return view('dropshipper.product-show', compact('product'));
+        $user = Auth::user();
+
+        return view('dropshipper.product-show', compact(
+            'product',
+            'cartCount',
+            'user'
+        ));
     }
 }
